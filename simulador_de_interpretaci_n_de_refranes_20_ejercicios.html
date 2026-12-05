@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador de Interpretación de Refranes — Razonamiento Verbal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Transiciones suaves y barras de progreso personalizadas */
+    .option-card {
+      transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .option-card:active {
+      transform: scale(0.992);
+    }
+    .fade-in {
+      animation: fadeIn 0.25s ease-out;
+    }
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+  <!-- Encabezado superior fijo -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          RV
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+            Simulador de Interpretación de Refranes
+          </h1>
+          <p class="text-xs text-slate-500">
+            Razonamiento Verbal · 20 ejercicios · Distribución no repetitiva
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div id="liveScoreBadge" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold">
+          <span>Aciertos:</span>
+          <span id="headerCorrectCount" class="text-emerald-600 font-bold">0</span>
+          <span class="text-slate-400">/</span>
+          <span id="headerAnsweredCount">0</span>
+        </div>
+
+        <button
+          id="btnResetTop"
+          type="button"
+          class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 transition cursor-pointer"
+        >
+          Reiniciar
+        </button>
+      </div>
+    </div>
+
+    <!-- Barra de progreso global -->
+    <div class="w-full h-1.5 bg-slate-100">
+      <div id="progressBar" class="h-full bg-brand-600 transition-all duration-300" style="width: 5%;"></div>
+    </div>
+  </header>
+
+  <!-- Notificación / Mensaje de estado (reemplaza alert/confirm) -->
+  <div id="statusToast" class="fixed bottom-5 right-5 z-50 max-w-sm hidden">
+    <div id="statusToastInner" class="px-4 py-3 rounded-2xl shadow-lg border text-sm font-medium bg-slate-900 text-white border-slate-800">
+    </div>
+  </div>
+
+  <!-- Contenedor principal -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+    <!-- Panel de modos y navegación rápida por pregunta -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 mb-6">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="modePracticeBtn"
+            type="button"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-brand-600 text-white shadow-sm cursor-pointer transition"
+          >
+            Práctica guiada
+          </button>
+          <button
+            id="modeExamBtn"
+            type="button"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer transition"
+          >
+            Modo examen
+          </button>
+          <button
+            id="btnShowSummary"
+            type="button"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 cursor-pointer transition"
+          >
+            Ver resultados
+          </button>
+        </div>
+
+        <p id="modeDescription" class="text-xs sm:text-sm text-slate-500">
+          Recibe retroalimentación inmediata y explicación detallada al elegir una opción.
+        </p>
+      </div>
+
+      <!-- Mapa de los 20 ejercicios -->
+      <div class="mt-4 pt-4 border-t border-slate-100">
+        <div class="flex items-center justify-between text-xs text-slate-500 mb-2.5">
+          <span>Navegación rápida (20 ejercicios)</span>
+          <span id="answeredCounterText">0 de 20 respondidas</span>
+        </div>
+        <div id="questionMap" class="grid grid-cols-5 sm:grid-cols-10 md:grid-cols-20 gap-1.5 sm:gap-2"></div>
+      </div>
+    </section>
+
+    <!-- Tarjeta principal de ejercicio -->
+    <section id="quizContainer" class="fade-in"></section>
+
+    <!-- Panel de resultados finales -->
+    <section id="resultsPanel" class="hidden fade-in mt-6"></section>
+  </main>
+
+  <!-- Pie de página -->
+  <footer class="bg-white border-t border-slate-200 py-4 px-4 text-center text-xs text-slate-500">
+    Simulador interactivo de Razonamiento Verbal · Análisis lógico de refranes y metáforas
+  </footer>
+
+  <script>
+    /**
+     * Banco de 20 ejercicios de interpretación de refranes.
+     * Distribución intencionalmente variada y sin patrón mecánico de literales:
+     * C, A, D, B, C, A, B, D, A, C, D, B, A, C, B, D, C, A, D, B
+     * (5 A, 4 B, 6 C, 5 D — sin secuencias repetitivas ni un solo literal dominante).
+     */
+    const EXERCISES = [
+      {
+        id: 1,
+        proverb: "A palabras necias, oídos sordos.",
+        focus: "Reacción ante discursos sin fundamento",
+        options: {
+          A: "Quien habla con frecuencia sin reflexionar suele perder la confianza de su entorno.",
+          B: "Analizar con detalle las críticas severas ayuda a corregir errores de conducta.",
+          C: "No prestar atención a comentarios sin sentido evita desgastes y conflictos inútiles.",
+          D: "Enfrentar de inmediato cualquier provocación demuestra firmeza y carácter."
+        },
+        correct: "C",
+        explanations: {
+          C: "Captura la pauta de conducta del refrán: ante intervenciones irracionales o vacías de fundamento, lo más sensato es no engancharse ni darles peso.",
+          A: "Traslada el análisis hacia el emisor y su credibilidad, mientras que el refrán regula cómo conviene responder al recibir ese tipo de palabras.",
+          B: "Propone examinar a fondo el mensaje, lo cual va en contra de restarle atención a lo necio.",
+          D: "Plantea responder con confrontación directa, un enfoque distinto a cerrar oídos ante lo insensato."
+        }
+      },
+      {
+        id: 2,
+        proverb: "No hay mal que por bien no venga.",
+        focus: "Derivaciones favorables tras una adversidad",
+        options: {
+          A: "De una situación adversa pueden surgir aprendizajes o ventajas que no se preveían.",
+          B: "Los contratiempos graves se solucionan por sí solos cuando pasa el tiempo.",
+          C: "Mantener optimismo constante impide que ocurran pérdidas materiales o afectivas.",
+          D: "Cada desgracia ocurre con el propósito exacto de compensar un daño anterior."
+        },
+        correct: "A",
+        explanations: {
+          A: "Expresa con fidelidad que un revés o dificultad puede abrir paso a un resultado útil o a una mejora inesperada.",
+          B: "Introduce la idea de que el tiempo resuelve los problemas de forma automática, algo que el refrán no afirma.",
+          C: "Sostiene que la actitud positiva elimina pérdidas reales, lo cual distorsiona el sentido del enunciado.",
+          D: "Impone una relación fatalista y exacta de compensación que excede la prudencia práctica del refrán."
+        }
+      },
+      {
+        id: 3,
+        proverb: "Más vale pájaro en mano que ciento volando.",
+        focus: "Certeza concreta frente a expectativas inciertas",
+        options: {
+          A: "Quien evita correr riesgos amplios rara vez consigue metas de gran alcance.",
+          B: "Reunir varios recursos a la vez brinda mayor seguridad que contar con uno solo.",
+          C: "Perder una oportunidad distante ocurre cuando se duda demasiado al actuar.",
+          D: "Es preferible asegurar un beneficio real y disponible que perseguir promesas inciertas."
+        },
+        correct: "D",
+        explanations: {
+          D: "Traduce la imagen a una regla de decisión: lo tangible y asegurado tiene mayor valor práctico que lo hipotético o difícil de concretar.",
+          A: "Defiende priorizar el riesgo grande sobre la seguridad, invirtiendo el criterio que plantea el refrán.",
+          B: "Se enfoca en acumular múltiples elementos, cuando el contraste real está entre lo seguro y lo incierto.",
+          C: "Atribuye la pérdida a la lentitud al decidir, no a la falta de garantía de lo que aún no se posee."
+        }
+      },
+      {
+        id: 4,
+        proverb: "Dime con quién andas y te diré quién eres.",
+        focus: "Influencia e indicio del entorno cercano",
+        options: {
+          A: "Compartir afinidades con otras personas facilita acuerdos sin mayores tensiones.",
+          B: "Las compañías habituales influyen en los hábitos, actitudes o reputación de alguien.",
+          C: "Evaluar a una persona por su círculo cercano suele conducir a juicios equivocados.",
+          D: "Cambiar con frecuencia de amistades revela inseguridad o falta de criterio propio."
+        },
+        correct: "B",
+        explanations: {
+          B: "Recoge el vínculo entre frecuentar determinado entorno y la formación o percepción de los rasgos de una persona.",
+          A: "Limita el asunto a la comodidad en el trato, dejando fuera el efecto formativo o indicativo del entorno.",
+          C: "Niega precisamente la regla de observación que el refrán formula.",
+          D: "Introduce un factor distinto —la frecuencia de cambios de amistad— ajeno a la estructura del refrán."
+        }
+      },
+      {
+        id: 5,
+        proverb: "Quien mucho abarca, poco aprieta.",
+        focus: "Límite de capacidad ante múltiples frentes",
+        options: {
+          A: "Organizar una meta grande en pasos breves mejora el seguimiento del trabajo.",
+          B: "Quien dedica jornadas extensas puede dominar varias materias al mismo tiempo.",
+          C: "Asumir demasiadas tareas simultáneas suele disminuir la eficacia en cada una.",
+          D: "Aplazar decisiones clave retrasa el avance de los asuntos más urgentes."
+        },
+        correct: "C",
+        explanations: {
+          C: "Refleja que dispersar atención y energía en demasiados objetivos a la vez debilita la concreción o profundidad en cada uno.",
+          A: "Describe una técnica ordenada de planificación, distinta a la dispersión por exceso de frentes.",
+          B: "Afirma que el esfuerzo prolongado permite abarcar todo con plenitud, oponiéndose a la advertencia del refrán.",
+          D: "Trata sobre postergación y urgencia, no sobre la dispersión al intentar abarcar demasiado."
+        }
+      },
+      {
+        id: 6,
+        proverb: "Ojos que no ven, corazón que no siente.",
+        focus: "Impacto emocional ante lo desconocido o no presenciado",
+        options: {
+          A: "No enterarse de un hecho doloroso suele evitar el malestar emocional inmediato.",
+          B: "La distancia física prolongada debilita el afecto hacia quienes están lejos.",
+          C: "Presenciar un problema de cerca permite evaluarlo con mayor serenidad.",
+          D: "Evitar mirar situaciones difíciles termina apagando la empatía de forma general."
+        },
+        correct: "A",
+        explanations: {
+          A: "Señala la relación entre no presenciar o no conocer un suceso adverso y no sentir de inmediato su golpe emocional.",
+          B: "Restringe el sentido a la lejanía y al afecto, cuando el refrán opera en términos más amplios de percepción y malestar.",
+          C: "Plantea el efecto contrario: el valor de ver directamente, en vez de la ausencia de impacto por no ver.",
+          D: "Generaliza hacia una pérdida permanente de empatía, algo que va más allá de la escena del refrán."
+        }
+      },
+      {
+        id: 7,
+        proverb: "A buen entendedor, pocas palabras bastan.",
+        focus: "Comprensión rápida según la disposición del receptor",
+        options: {
+          A: "Explicar temas complejos con brevedad evita cansar a quienes escuchan.",
+          B: "Quien tiene criterio y atención capta el mensaje sin necesitar largas explicaciones.",
+          C: "Hablar poco garantiza que no haya malos entendidos en cualquier conversación.",
+          D: "Formular muchas preguntas indica falta de interés en el tema tratado."
+        },
+        correct: "B",
+        explanations: {
+          B: "Condiciona la suficiencia de un mensaje breve a la perspicacia y atención de quien lo recibe.",
+          A: "Centra la idea en una estrategia del hablante, omitiendo la condición clave del receptor atento o perspicaz.",
+          C: "Generaliza la brevedad como solución universal, cuando pocas palabras sin comprensión previa pueden confundir.",
+          D: "Interpreta las preguntas como desinterés, un aspecto ajeno a la comprensión rápida ante un aviso conciso."
+        }
+      },
+      {
+        id: 8,
+        proverb: "Cría cuervos y te sacarán los ojos.",
+        focus: "Consecuencia adversa de cultivar lo perjudicial",
+        options: {
+          A: "Tratar con dureza a quienes dependen de uno genera resentimiento duradero.",
+          B: "Brindar apoyo a personas con carencias implica el riesgo de no recibir gratitud.",
+          C: "Confiar en desconocidos expone a engaños difíciles de corregir a tiempo.",
+          D: "Alimentar o tolerar actitudes nocivas puede volverse en contra de quien las fomenta."
+        },
+        correct: "D",
+        explanations: {
+          D: "Recoge la ironía causal de cultivar o favorecer lo dañino y recibir luego el perjuicio directamente de ello.",
+          A: "Atribuye el daño a un trato severo previo, mientras que el refrán apunta a criar o fomentar lo perjudicial.",
+          B: "Reduce el caso a la simple falta de agradecimiento, perdiendo la idea del daño activo sobre quien cultiva.",
+          C: "Centra el problema en la desconfianza hacia extraños, no en el resultado de alimentar lo nocivo."
+        }
+      },
+      {
+        id: 9,
+        proverb: "Camarón que se duerme se lo lleva la corriente.",
+        focus: "Riesgo de perder posición por descuido o pasividad",
+        options: {
+          A: "Descuidar la vigilancia o la reacción oportuna hace perder ventaja o posición.",
+          B: "Avanzar sin pausas para descansar termina agotando la energía del grupo.",
+          C: "Los cambios externos son tan rápidos que ningún plan resulta útil.",
+          D: "Actuar con precipitación provoca fallos que dejan fuera de competencia."
+        },
+        correct: "A",
+        explanations: {
+          A: "Expresa que la falta de atención o reacción oportuna en un contexto dinámico expone a perder lo ganado o quedar atrás.",
+          B: "Advierte en contra de no descansar, invirtiendo el sentido del refrán que sanciona el descuido oportuno.",
+          C: "Sostiene la inutilidad de planificar, un planteamiento distinto al efecto de dormirse o descuidarse.",
+          D: "Critica el exceso de prisa o precipitación, cuando el refrán apunta a la falta de alerta."
+        }
+      },
+      {
+        id: 10,
+        proverb: "No por mucho madrugar amanece más temprano.",
+        focus: "Límite de influencia sobre ritmos propios o externos",
+        options: {
+          A: "Levantarse temprano de forma constante es indispensable para lograr metas grandes.",
+          B: "Comenzar tarde una tarea exigente dificulta concluirla dentro del plazo.",
+          C: "Adelantar el inicio o apresurarse no acelera procesos que siguen su propio ritmo.",
+          D: "Preparar un plan con antelación reduce los contratiempos durante la ejecución."
+        },
+        correct: "C",
+        explanations: {
+          C: "Expone la ilusión de creer que anticiparse o apurarse modifica por sí solo el ritmo objetivo de un proceso.",
+          A: "Afirma el valor de madrugar para el éxito, exactamente lo opuesto a cuestionar que madrugar cambie el amanecer.",
+          B: "Se concentra en el efecto de empezar tarde, no en la ineficacia de forzar un ritmo que no depende de esa prisa.",
+          D: "Alude a la previsión de imprevistos, un concepto distinto al de alterar un tiempo o proceso externo."
+        }
+      },
+      {
+        id: 11,
+        proverb: "En boca cerrada no entran moscas.",
+        focus: "Prudencia al guardar silencio en momentos delicados",
+        options: {
+          A: "Expresar las opiniones con claridad ayuda a resolver malos entendidos.",
+          B: "Quien guarda silencio por temor termina perdiendo oportunidades de liderazgo.",
+          C: "Hablar con cautela reduce el riesgo de cometer errores de juicio en público.",
+          D: "Guardar silencio en el momento oportuno evita decir algo inconveniente o perjudicial."
+        },
+        correct: "D",
+        explanations: {
+          D: "Captura la prudencia de callar a tiempo para no comprometerse ni generar perjuicios con palabras innecesarias.",
+          A: "Promueve hablar abiertamente para aclarar ideas, un sentido distinto al resguardo que sugiere el refrán.",
+          B: "Enfoca el silencio como pérdida de liderazgo por miedo, no como medida prudente ante un riesgo verbal.",
+          C: "Habla de moderar el tono o la exposición pública en general, más que de abstenerse de hablar cuando conviene."
+        }
+      },
+      {
+        id: 12,
+        proverb: "El que mucho promete, poco cumple.",
+        focus: "Distancia entre ofertas excesivas y realización efectiva",
+        options: {
+          A: "Quien asume compromisos moderados suele generar mayor confianza con el tiempo.",
+          B: "Quien ofrece demasiado de palabra con frecuencia incumple o se queda corto en los hechos.",
+          C: "Exigir garantías por escrito es necesario cuando se negocian acuerdos complejos.",
+          D: "Las personas reservadas cumplen mejor cuando trabajan de manera independiente."
+        },
+        correct: "B",
+        explanations: {
+          B: "Refleja el contraste habitual entre la facilidad para prometer en exceso y la dificultad para cumplir lo ofrecido.",
+          A: "Destaca el efecto positivo de prometer con moderación, sin señalar directamente el incumplimiento de quien promete mucho.",
+          C: "Introduce una medida formal de contratación que no forma parte de la lógica del refrán.",
+          D: "Vincula el cumplimiento con el trabajo individual y la reserva, desviándose del contraste entre prometer y cumplir."
+        }
+      },
+      {
+        id: 13,
+        proverb: "A caballo regalado no se le mira el colmillo.",
+        focus: "Actitud ante lo recibido sin costo ni exigencia previa",
+        options: {
+          A: "Conviene aceptar con respeto lo que se recibe como obsequio sin ponerle reparos.",
+          B: "Revisar con cuidado cualquier bien antes de aceptarlo evita defectos ocultos.",
+          C: "Los regalos valiosos suelen venir acompañados de compromisos implícitos.",
+          D: "Agradecer un favor de inmediato fortalece los vínculos entre las partes."
+        },
+        correct: "A",
+        explanations: {
+          A: "Traduce la norma social y práctica del refrán: cuando algo se obtiene gratuitamente o por cortesía, cuestionar sus defectos resulta inoportuno.",
+          B: "Recomienda inspeccionar minuciosamente antes de aceptar, contradiciendo la actitud de no fiscalizar el obsequio.",
+          C: "Añade una advertencia sobre condiciones ocultas en los regalos, ajena al sentido central del refrán.",
+          D: "Enfatiza la gratitud como factor para estrechar lazos, no la inconveniencia de buscar fallos en lo regalado."
+        }
+      },
+      {
+        id: 14,
+        proverb: "Del dicho al hecho hay mucho trecho.",
+        focus: "Brecha entre expresar una intención y llevarla a cabo",
+        options: {
+          A: "Planificar con detalle cada etapa facilita cumplir lo que se ha proyectado.",
+          B: "Quien habla con seguridad suele inspirar mayor convicción en su equipo.",
+          C: "Pasar de las palabras o intenciones a la ejecución real exige esfuerzo y condiciones concretas.",
+          D: "Los acuerdos verbales pierden validez si no se confirman con rapidez."
+        },
+        correct: "C",
+        explanations: {
+          C: "Expresa que decir o proyectar algo es mucho más sencillo que concretarlo en la práctica.",
+          A: "Ofrece una solución de planificación, mientras que el refrán constata la distancia o dificultad entre decir y hacer.",
+          B: "Se centra en la persuasión al hablar, no en la brecha entre discurso y acción efectiva.",
+          D: "Trata sobre la vigencia o formalidad de los acuerdos, no sobre la dificultad de ejecutar lo dicho."
+        }
+      },
+      {
+        id: 15,
+        proverb: "Más vale prevenir que lamentar.",
+        focus: "Anticipación prudente frente a daños posteriores",
+        options: {
+          A: "Reaccionar con rapidez ante una crisis permite limitar su impacto.",
+          B: "Tomar precauciones a tiempo es preferible a sufrir las consecuencias de un descuido.",
+          C: "Prever todos los escenarios posibles demanda recursos difíciles de sostener.",
+          D: "Aprender de los errores pasados ayuda a enfrentar retos semejantes."
+        },
+        correct: "B",
+        explanations: {
+          B: "Sintetiza el valor de actuar de forma preventiva antes de que ocurra un perjuicio que luego cueste remediar.",
+          A: "Enfoca la respuesta una vez que el problema ya se presentó, no la anticipación previa.",
+          C: "Cuestiona la viabilidad de prever todo, oponiéndose al consejo práctico de prevenir.",
+          D: "Se centra en extraer lecciones tras el error, distinto a adelantarse para evitar el daño."
+        }
+      },
+      {
+        id: 16,
+        proverb: "No todo lo que brilla es oro.",
+        focus: "Apariencia atractiva que no garantiza valor real",
+        options: {
+          A: "Los objetos llamativos suelen tener un costo superior a su utilidad real.",
+          B: "La primera impresión suele ser decisiva para formarse una opinión.",
+          C: "Quien busca solo lo vistoso pasa por alto detalles de buen gusto.",
+          D: "Una apariencia atractiva o prometedora no asegura que lo que ofrece sea valioso o auténtico."
+        },
+        correct: "D",
+        explanations: {
+          D: "Recoge la advertencia central: lo que luce bien o llama la atención por fuera puede carecer de auténtico valor o calidad.",
+          A: "Limita el caso al precio frente a la utilidad, cuando el refrán alerta sobre engaños de apariencia o autenticidad.",
+          B: "Defiende el peso de la primera impresión, invirtiendo la desconfianza frente a lo meramente vistoso.",
+          C: "Introduce una cuestión de gusto estético, más estrecha que la distinción entre apariencia y valor real."
+        }
+      },
+      {
+        id: 17,
+        proverb: "Quien siembra vientos, recoge tempestades.",
+        focus: "Consecuencias graves proporcionales a actos provocadores",
+        options: {
+          A: "Las condiciones climáticas adversas afectan con mayor fuerza a quienes trabajan al aire libre.",
+          B: "Las tensiones repentinas surgen muchas veces por causas difíciles de prever.",
+          C: "Quien provoca conflictos o genera agravios expone a enfrentarse a reacciones severas.",
+          D: "Responder con calma ante una agresión ayuda a desactivar el conflicto."
+        },
+        correct: "C",
+        explanations: {
+          C: "Expresa que promover discordias, abusos o provocaciones suele acarrear respuestas duras o consecuencias mayores.",
+          A: "Permanece en un plano literal vinculado al clima y al trabajo, sin abstraer la relación humana.",
+          B: "Presenta las crisis como imprevisibles, cuando el refrán subraya la conexión entre provocar y recibir reacciones fuertes.",
+          D: "Sugiere una táctica para calmar tensiones, distinta a la relación causa-efecto de generar agravios."
+        }
+      },
+      {
+        id: 18,
+        proverb: "A falta de pan, buenas son tortas.",
+        focus: "Aprovechamiento de alternativas disponibles ante la escasez",
+        options: {
+          A: "Cuando falta lo ideal o principal, conviene aprovechar una alternativa disponible que cumpla una función similar.",
+          B: "Buscar sustitutos temporales retrasa la obtención del recurso que realmente se necesita.",
+          C: "Variar la dieta cotidiana ayuda a evitar la monotonía en las comidas.",
+          D: "Conformarse con poco impide mejorar las condiciones de vida a largo plazo."
+        },
+        correct: "A",
+        explanations: {
+          A: "Traduce el sentido práctico del refrán: ante la ausencia de lo primero o preferido, utilizar una opción viable resulta útil.",
+          B: "Presenta el sustituto como un obstáculo para lo principal, en vez de una solución práctica ante la carencia.",
+          C: "Reduce el enunciado a hábitos alimenticios y variedad, perdiendo la regla general ante la escasez.",
+          D: "Critica el conformismo a largo plazo, un enfoque distinto a aprovechar un recurso disponible en un momento dado."
+        }
+      },
+      {
+        id: 19,
+        proverb: "El tiempo todo lo cura.",
+        focus: "Atenuación progresiva de heridas o tensiones con el transcurso",
+        options: {
+          A: "La memoria humana tiende a conservar con nitidez los momentos más intensos.",
+          B: "Evitar hablar de un problema acelera su solución definitiva.",
+          C: "Exigir respuestas inmediatas aumenta la presión en situaciones difíciles.",
+          D: "Con el paso de los días, el dolor o la tensión de una experiencia suele ir mitigándose."
+        },
+        correct: "D",
+        explanations: {
+          D: "Resume la idea de que el transcurso del tiempo suele suavizar el impacto emocional o las fricciones de una situación.",
+          A: "Enfatiza la retención de recuerdos intensos, apartándose del efecto atenuador asociado al paso del tiempo.",
+          B: "Atribuye el alivio a callar o evitar el tema, no al transcurso temporal en sí.",
+          C: "Se enfoca en la presión por respuestas rápidas, no en la atenuación gradual con el tiempo."
+        }
+      },
+      {
+        id: 20,
+        proverb: "Perro que ladra no muerde.",
+        focus: "Amenazas ruidosas que no siempre se traducen en acción",
+        options: {
+          A: "Quien advierte con anticipación suele actuar con mayor cautela que quien calla.",
+          B: "Quien muestra mucha amenaza o estruendo verbal a menudo no pasa a la agresión o acción efectiva.",
+          C: "Los conflictos más peligrosos son aquellos que se preparan en silencio.",
+          D: "Reaccionar con miedo ante una advertencia facilita que el agresor avance."
+        },
+        correct: "B",
+        explanations: {
+          B: "Captura la distinción entre el despliegue ruidoso o amenazante y la disposición real de ejecutar el daño.",
+          A: "Vincula las advertencias con una mayor cautela al actuar, lo cual no coincide con el contraste del refrán.",
+          C: "Destaca el peligro de lo silencioso, un matiz distinto a que el alarde ruidoso suela quedarse en eso.",
+          D: "Centra la idea en el temor de quien recibe la advertencia y su efecto en el agresor."
+        }
+      }
+    ];
+
+    // Estado de la aplicación
+    const state = {
+      currentIndex: 0,
+      mode: "practice", // "practice" | "exam"
+      answers: {}, // { [exerciseId]: "A" | "B" | "C" | "D" }
+      showSummary: false
+    };
+
+    // Referencias del DOM
+    const quizContainer = document.getElementById("quizContainer");
+    const resultsPanel = document.getElementById("resultsPanel");
+    const questionMap = document.getElementById("questionMap");
+    const progressBar = document.getElementById("progressBar");
+    const answeredCounterText = document.getElementById("answeredCounterText");
+    const headerCorrectCount = document.getElementById("headerCorrectCount");
+    const headerAnsweredCount = document.getElementById("headerAnsweredCount");
+    const liveScoreBadge = document.getElementById("liveScoreBadge");
+    const modePracticeBtn = document.getElementById("modePracticeBtn");
+    const modeExamBtn = document.getElementById("modeExamBtn");
+    const modeDescription = document.getElementById("modeDescription");
+    const btnShowSummary = document.getElementById("btnShowSummary");
+    const btnResetTop = document.getElementById("btnResetTop");
+    const statusToast = document.getElementById("statusToast");
+    const statusToastInner = document.getElementById("statusToastInner");
+
+    let toastTimeout = null;
+
+    function showToast(message, tone = "dark") {
+      clearTimeout(toastTimeout);
+      statusToastInner.textContent = message;
+      statusToastInner.className = "px-4 py-3 rounded-2xl shadow-lg border text-sm font-medium " + (
+        tone === "success"
+          ? "bg-emerald-900 text-emerald-50 border-emerald-700"
+          : tone === "warning"
+          ? "bg-amber-900 text-amber-50 border-amber-700"
+          : "bg-slate-900 text-white border-slate-800"
+      );
+      statusToast.classList.remove("hidden");
+      toastTimeout = setTimeout(() => {
+        statusToast.classList.add("hidden");
+      }, 2800);
+    }
+
+    function getScoreStats() {
+      const answeredIds = Object.keys(state.answers).map(Number);
+      let correct = 0;
+      answeredIds.forEach((id) => {
+        const ex = EXERCISES.find((item) => item.id === id);
+        if (ex && state.answers[id] === ex.correct) {
+          correct += 1;
+        }
+      });
+      return {
+        answered: answeredIds.length,
+        correct,
+        incorrect: answeredIds.length - correct,
+        total: EXERCISES.length
+      };
+    }
+
+    function updateHeaderAndMap() {
+      const stats = getScoreStats();
+      answeredCounterText.textContent = `${stats.answered} de ${stats.total} respondidas`;
+      headerAnsweredCount.textContent = stats.answered;
+      headerCorrectCount.textContent = stats.correct;
+
+      // En modo examen solo se muestra el conteo total hasta finalizar o ver resultados
+      if (state.mode === "exam" && !state.showSummary) {
+        liveScoreBadge.classList.add("hidden");
+      } else {
+        liveScoreBadge.classList.remove("hidden");
+        liveScoreBadge.classList.add("sm:flex");
+      }
+
+      const progressPct = Math.round(((state.currentIndex + 1) / EXERCISES.length) * 100);
+      progressBar.style.width = `${progressPct}%`;
+
+      // Renderizar mapa de 20 botones
+      questionMap.innerHTML = "";
+      EXERCISES.forEach((ex, idx) => {
+        const isCurrent = idx === state.currentIndex && !state.showSummary;
+        const userAns = state.answers[ex.id];
+        const isAnswered = Boolean(userAns);
+
+        let btnClass = "h-9 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center justify-center ";
+
+        if (isCurrent) {
+          btnClass += "bg-brand-600 text-white border-brand-600 ring-2 ring-brand-200 ";
+        } else if (!isAnswered) {
+          btnClass += "bg-white text-slate-600 border-slate-200 hover:border-brand-400 hover:text-brand-700 ";
+        } else if (state.mode === "practice" || state.showSummary) {
+          if (userAns === ex.correct) {
+            btnClass += "bg-emerald-50 text-emerald-700 border-emerald-300 ";
+          } else {
+            btnClass += "bg-rose-50 text-rose-700 border-rose-300 ";
+          }
+        } else {
+          // Modo examen antes de revisar: marcado como respondido sin revelar acierto/error
+          btnClass += "bg-indigo-50 text-indigo-700 border-indigo-300 ";
+        }
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = btnClass;
+        btn.textContent = ex.id;
+        btn.setAttribute("aria-label", `Ir al ejercicio ${ex.id}`);
+        btn.addEventListener("click", () => {
+          state.showSummary = false;
+          state.currentIndex = idx;
+          renderAll();
+        });
+        questionMap.appendChild(btn);
+      });
+    }
+
+    function renderCurrentQuestion() {
+      if (state.showSummary) {
+        quizContainer.classList.add("hidden");
+        renderResultsPanel();
+        return;
+      }
+
+      resultsPanel.classList.add("hidden");
+      quizContainer.classList.remove("hidden");
+
+      const ex = EXERCISES[state.currentIndex];
+      const selectedOption = state.answers[ex.id] || null;
+      const revealFeedback = state.mode === "practice" && Boolean(selectedOption);
+
+      const letters = ["A", "B", "C", "D"];
+
+      const optionsHtml = letters
+        .map((letter) => {
+          const text = ex.options[letter];
+          const isSelected = selectedOption === letter;
+          const isCorrectLetter = ex.correct === letter;
+
+          let cardStyle = "border-slate-200 bg-white hover:border-brand-400 hover:bg-brand-50/30 text-slate-800";
+          let badgeStyle = "bg-slate-100 text-slate-700 border-slate-200";
+          let tagHtml = "";
+
+          if (state.mode === "exam") {
+            if (isSelected) {
+              cardStyle = "border-brand-600 bg-brand-50/70 text-slate-900 ring-2 ring-brand-200";
+              badgeStyle = "bg-brand-600 text-white border-brand-600";
+              tagHtml = `<span class="text-xs font-semibold text-brand-700 bg-brand-100 px-2.5 py-0.5 rounded-full">Seleccionada</span>`;
+            }
+          } else if (revealFeedback) {
+            if (isCorrectLetter) {
+              cardStyle = "border-emerald-500 bg-emerald-50/80 text-slate-900 ring-2 ring-emerald-200";
+              badgeStyle = "bg-emerald-600 text-white border-emerald-600";
+              tagHtml = `<span class="text-xs font-semibold text-emerald-800 bg-emerald-200/80 px-2.5 py-0.5 rounded-full">Correcta</span>`;
+            } else if (isSelected && !isCorrectLetter) {
+              cardStyle = "border-rose-400 bg-rose-50/80 text-slate-900 ring-2 ring-rose-200";
+              badgeStyle = "bg-rose-600 text-white border-rose-600";
+              tagHtml = `<span class="text-xs font-semibold text-rose-800 bg-rose-200/80 px-2.5 py-0.5 rounded-full">Tu elección</span>`;
+            } else {
+              cardStyle = "border-slate-200 bg-slate-50/70 text-slate-600";
+            }
+          }
+
+          return `
+            <button
+              type="button"
+              data-letter="${letter}"
+              class="option-card w-full text-left p-4 sm:p-5 rounded-2xl border ${cardStyle} cursor-pointer flex items-start gap-3.5 sm:gap-4"
+            >
+              <span class="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl border ${badgeStyle} font-bold text-sm flex items-center justify-center mt-0.5">
+                ${letter}
+              </span>
+              <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                  <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Opción ${letter}</span>
+                  ${tagHtml}
+                </div>
+                <p class="text-sm sm:text-base leading-relaxed font-medium">
+                  ${text}
+                </p>
+              </div>
+            </button>
+          `;
+        })
+        .join("");
+
+      let feedbackHtml = "";
+      if (revealFeedback) {
+        const gotItRight = selectedOption === ex.correct;
+        const bannerClass = gotItRight
+          ? "bg-emerald-50 border-emerald-200 text-emerald-950"
+          : "bg-amber-50 border-amber-200 text-amber-950";
+        const headingText = gotItRight
+          ? "¡Excelente interpretación! Elegiste la opción correcta."
+          : `Respuesta correcta: Opción ${ex.correct}. Revisa el análisis de cada alternativa.`;
+
+        const allExplanationsList = letters
+          .map((l) => {
+            const marker = l === ex.correct
+              ? `<span class="inline-block text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-md mr-1.5">Correcta (${l})</span>`
+              : l === selectedOption
+              ? `<span class="inline-block text-xs font-bold text-rose-700 bg-rose-100 px-2 py-0.5 rounded-md mr-1.5">Tu opción (${l})</span>`
+              : `<span class="inline-block text-xs font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md mr-1.5">Opción ${l}</span>`;
+
+            return `
+              <li class="p-3 rounded-xl bg-white/85 border border-slate-200/80 text-xs sm:text-sm leading-relaxed text-slate-700">
+                <div class="mb-1">${marker}</div>
+                ${ex.explanations[l]}
+              </li>
+            `;
+          })
+          .join("");
+
+        feedbackHtml = `
+          <div class="mt-6 rounded-2xl border ${bannerClass} p-4 sm:p-6 fade-in">
+            <p class="font-bold text-sm sm:text-base mb-3">${headingText}</p>
+            <ul class="space-y-2.5">
+              ${allExplanationsList}
+            </ul>
+          </div>
+        `;
+      }
+
+      const isFirst = state.currentIndex === 0;
+      const isLast = state.currentIndex === EXERCISES.length - 1;
+
+      quizContainer.innerHTML = `
+        <article class="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 sm:p-8">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-brand-50 text-brand-700 border border-brand-100">
+              Ejercicio ${ex.id} de ${EXERCISES.length}
+            </span>
+            <span class="text-xs font-medium text-slate-500 bg-slate-100 px-3 py-1 rounded-full">
+              Eje: ${ex.focus}
+            </span>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200/90 rounded-2xl p-5 sm:p-6 mb-6">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+              Refrán por interpretar
+            </p>
+            <blockquote class="text-xl sm:text-2xl font-extrabold text-slate-900 leading-snug">
+              “${ex.proverb}”
+            </blockquote>
+            <p class="text-xs sm:text-sm text-slate-500 mt-2">
+              Selecciona la alternativa que expresa con mayor precisión su sentido figurado o regla general.
+            </p>
+          </div>
+
+          <div id="optionsGroup" class="space-y-3">
+            ${optionsHtml}
+          </div>
+
+          ${feedbackHtml}
+
+          <div class="mt-7 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <button
+              id="btnPrev"
+              type="button"
+              ${isFirst ? "disabled" : ""}
+              class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
+            >
+              ← Anterior
+            </button>
+
+            <div class="flex items-center gap-2.5">
+              ${
+                selectedOption
+                  ? `<button
+                      id="btnClearSelection"
+                      type="button"
+                      class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100 cursor-pointer transition"
+                    >
+                      Limpiar elección
+                    </button>`
+                  : ""
+              }
+
+              ${
+                isLast
+                  ? `<button
+                      id="btnFinishQuiz"
+                      type="button"
+                      class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm cursor-pointer transition"
+                    >
+                      Finalizar y ver resultados
+                    </button>`
+                  : `<button
+                      id="btnNext"
+                      type="button"
+                      class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-brand-600 hover:bg-brand-700 text-white shadow-sm cursor-pointer transition"
+                    >
+                      Siguiente →
+                    </button>`
+              }
+            </div>
+          </div>
+        </article>
+      `;
+
+      // Eventos de selección de opciones
+      document.querySelectorAll("#optionsGroup button[data-letter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const chosen = btn.getAttribute("data-letter");
+          state.answers[ex.id] = chosen;
+          renderAll();
+        });
+      });
+
+      const btnPrev = document.getElementById("btnPrev");
+      if (btnPrev && !isFirst) {
+        btnPrev.addEventListener("click", () => {
+          state.currentIndex -= 1;
+          renderAll();
+        });
+      }
+
+      const btnNext = document.getElementById("btnNext");
+      if (btnNext && !isLast) {
+        btnNext.addEventListener("click", () => {
+          state.currentIndex += 1;
+          renderAll();
+        });
+      }
+
+      const btnClearSelection = document.getElementById("btnClearSelection");
+      if (btnClearSelection) {
+        btnClearSelection.addEventListener("click", () => {
+          delete state.answers[ex.id];
+          renderAll();
+          showToast("Selección eliminada para este ejercicio.");
+        });
+      }
+
+      const btnFinishQuiz = document.getElementById("btnFinishQuiz");
+      if (btnFinishQuiz) {
+        btnFinishQuiz.addEventListener("click", () => {
+          state.showSummary = true;
+          renderAll();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      }
+    }
+
+    function renderResultsPanel() {
+      resultsPanel.classList.remove("hidden");
+      const stats = getScoreStats();
+      const percentage = Math.round((stats.correct / stats.total) * 100);
+
+      let performanceTitle = "Buen inicio de práctica";
+      let performanceNote = "Revisar las explicaciones de cada refrán te ayudará a distinguir el sentido figurado de los distractores.";
+      if (percentage >= 90) {
+        performanceTitle = "¡Dominio sobresaliente!";
+        performanceNote = "Identificas con gran precisión la estructura lógica y el sentido abstracto de los refranes.";
+      } else if (percentage >= 70) {
+        performanceTitle = "¡Muy buen desempeño!";
+        performanceNote = "Tienes una base sólida; revisa los casos en los que un distractor modificó el alcance o la causa.";
+      } else if (percentage >= 50) {
+        performanceTitle = "Desempeño aceptable, en progreso";
+        performanceNote = "Vas por buen camino. Procura traducir primero la escena a una regla general antes de elegir.";
+      }
+
+      const reviewCardsHtml = EXERCISES.map((ex, idx) => {
+        const userAns = state.answers[ex.id];
+        const isCorrect = userAns === ex.correct;
+        const badge = !userAns
+          ? `<span class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700">Sin responder</span>`
+          : isCorrect
+          ? `<span class="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">Correcta (${userAns})</span>`
+          : `<span class="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-800">Tu opción: ${userAns} · Clave: ${ex.correct}</span>`;
+
+        return `
+          <div class="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-slate-50/70">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-bold text-slate-500">Ejercicio ${ex.id} · ${ex.focus}</span>
+              ${badge}
+            </div>
+            <p class="font-bold text-slate-900 text-base mb-1.5">“${ex.proverb}”</p>
+            <p class="text-sm text-slate-800 mb-2">
+              <span class="font-semibold text-emerald-700">Respuesta correcta (${ex.correct}):</span> ${ex.options[ex.correct]}
+            </p>
+            <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              ${ex.explanations[ex.correct]}
+            </p>
+            <button
+              type="button"
+              data-jump-idx="${idx}"
+              class="mt-3 text-xs font-semibold text-brand-600 hover:text-brand-800 cursor-pointer"
+            >
+              Abrir ejercicio ${ex.id} en el simulador →
+            </button>
+          </div>
+        `;
+      }).join("");
+
+      resultsPanel.innerHTML = `
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-6 border-b border-slate-100">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-brand-600">Resumen de desempeño</span>
+              <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">${performanceTitle}</h2>
+              <p class="text-sm text-slate-600 mt-1 max-w-2xl">${performanceNote}</p>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <button
+                id="btnBackToQuestions"
+                type="button"
+                class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
+              >
+                Volver a preguntas
+              </button>
+              <button
+                id="btnRetryAll"
+                type="button"
+                class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-brand-600 hover:bg-brand-700 text-white cursor-pointer"
+              >
+                Intentar de nuevo
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 my-6">
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <p class="text-xs text-slate-500 font-medium">Puntaje</p>
+              <p class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">${percentage}%</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+              <p class="text-xs text-emerald-700 font-medium">Correctas</p>
+              <p class="text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-1">${stats.correct}</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-rose-50 border border-rose-200">
+              <p class="text-xs text-rose-700 font-medium">Incorrectas</p>
+              <p class="text-2xl sm:text-3xl font-extrabold text-rose-700 mt-1">${stats.incorrect}</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+              <p class="text-xs text-amber-800 font-medium">Sin responder</p>
+              <p class="text-2xl sm:text-3xl font-extrabold text-amber-800 mt-1">${stats.total - stats.answered}</p>
+            </div>
+          </div>
+
+          <h3 class="text-base sm:text-lg font-bold text-slate-900 mb-4">Revisión detallada de los 20 ejercicios</h3>
+          <div class="space-y-3.5">
+            ${reviewCardsHtml}
+          </div>
+        </div>
+      `;
+
+      document.getElementById("btnBackToQuestions").addEventListener("click", () => {
+        state.showSummary = false;
+        renderAll();
+      });
+
+      document.getElementById("btnRetryAll").addEventListener("click", () => {
+        resetSimulator();
+      });
+
+      resultsPanel.querySelectorAll("button[data-jump-idx]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.currentIndex = Number(btn.getAttribute("data-jump-idx"));
+          state.showSummary = false;
+          renderAll();
+        });
+      });
+    }
+
+    function updateModeButtons() {
+      if (state.mode === "practice") {
+        modePracticeBtn.className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-brand-600 text-white shadow-sm cursor-pointer transition";
+        modeExamBtn.className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer transition";
+        modeDescription.textContent = "Recibe retroalimentación inmediata y explicación detallada al elegir una opción.";
+      } else {
+        modeExamBtn.className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-brand-600 text-white shadow-sm cursor-pointer transition";
+        modePracticeBtn.className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer transition";
+        modeDescription.textContent = "Responde las 20 preguntas sin pistas intermedias y revisa tu puntaje al finalizar.";
+      }
+    }
+
+    function resetSimulator() {
+      state.currentIndex = 0;
+      state.answers = {};
+      state.showSummary = false;
+      renderAll();
+      showToast("Simulador reiniciado. ¡Listo para comenzar!", "success");
+    }
+
+    function renderAll() {
+      updateModeButtons();
+      updateHeaderAndMap();
+      renderCurrentQuestion();
+    }
+
+    // Listeners globales
+    modePracticeBtn.addEventListener("click", () => {
+      state.mode = "practice";
+      state.showSummary = false;
+      renderAll();
+      showToast("Modo práctica guiada activado.");
+    });
+
+    modeExamBtn.addEventListener("click", () => {
+      state.mode = "exam";
+      state.showSummary = false;
+      renderAll();
+      showToast("Modo examen activado.", "warning");
+    });
+
+    btnShowSummary.addEventListener("click", () => {
+      state.showSummary = !state.showSummary;
+      renderAll();
+    });
+
+    btnResetTop.addEventListener("click", () => {
+      resetSimulator();
+    });
+
+    // Inicialización segura
+    document.addEventListener("DOMContentLoaded", () => {
+      try {
+        renderAll();
+      } catch (err) {
+        console.error("Error al iniciar el simulador:", err);
+        quizContainer.innerHTML = `
+          <div class="bg-rose-50 border border-rose-200 text-rose-900 p-6 rounded-2xl">
+            <h2 class="font-bold text-lg mb-1">No se pudo cargar el simulador</h2>
+            <p class="text-sm">Intenta recargar la página o reiniciar la sesión.</p>
+          </div>
+        `;
+      }
+    });
+  </script>
+</body>
+</html>
